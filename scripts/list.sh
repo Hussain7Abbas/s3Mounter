@@ -7,20 +7,19 @@ source "$(dirname "$(readlink -f "$0")")/utils.sh"
 echo "=== Configured S3 Mounts ==="
 echo ""
 
-config_files=$(get_config_files)
+config_names=$(get_config_names)
 
-if [ -z "$config_files" ]; then
+if [ -z "$config_names" ]; then
     echo "[!] No configurations found."
-    echo "[!] Use option 2 (Create) to add a new configuration."
+    echo "[!] Use option 0 (Add New Bucket Connection) to add a new configuration."
     exit 0
 fi
 
 count=0
-while IFS= read -r config_file; do
+while IFS= read -r config_name; do
     count=$((count + 1))
-    config_name=$(get_config_name "$config_file")
     
-    if load_config "$config_file"; then
+    if load_config "$config_name"; then
         MOUNT_PATH="/mnt/$BUCKET_NAME"
         echo "[$count] Configuration: $config_name"
         echo "    Bucket: $BUCKET_NAME"
@@ -35,7 +34,7 @@ while IFS= read -r config_file; do
         fi
         echo ""
     fi
-done <<< "$config_files"
+done <<< "$config_names"
 
 echo "Total configurations: $count"
 

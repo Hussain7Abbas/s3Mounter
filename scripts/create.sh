@@ -14,28 +14,30 @@ if [ -z "$CONFIG_NAME" ]; then
     exit 1
 fi
 
-CONFIG_FILE="$CONFIGS_DIR/${CONFIG_NAME}.conf"
-
 # Check if config already exists
-if [ -f "$CONFIG_FILE" ]; then
+if [ -f "$BUCKETS_CONF" ] && grep -q "^\[${CONFIG_NAME}\]$" "$BUCKETS_CONF"; then
     read -p "Configuration '$CONFIG_NAME' already exists. Overwrite? (y/N): " overwrite
     if [ "$overwrite" != "y" ] && [ "$overwrite" != "Y" ]; then
         echo "[!] Cancelled."
         exit 0
     fi
+    # Remove existing entry
+    remove_config_from_file "$CONFIG_NAME"
 fi
 
 read -p "Enter Hetzner Access Key: " ACCESS_KEY
 read -p "Enter Hetzner Secret Key: " SECRET_KEY
 read -p "Enter Bucket Name: " BUCKET_NAME
 read -p "Enter Region (nbg1, fsn1, or hel1): " REGION
-read -p "Enter Mount Path (e.g., /mnt/mybucket): " MOUNT_PATH
 
 # Validate inputs
-if [ -z "$ACCESS_KEY" ] || [ -z "$SECRET_KEY" ] || [ -z "$BUCKET_NAME" ] || [ -z "$REGION" ] || [ -z "$MOUNT_PATH" ]; then
+if [ -z "$ACCESS_KEY" ] || [ -z "$SECRET_KEY" ] || [ -z "$BUCKET_NAME" ] || [ -z "$REGION" ]; then
     echo "[ERROR] All fields are required"
     exit 1
 fi
+
+# Mount path is automatically set to /mnt/[bucket-name]
+MOUNT_PATH="/mnt/$BUCKET_NAME"
 
 # Validate region
 if [[ ! "$REGION" =~ ^(nbg1|fsn1|hel1)$ ]]; then
@@ -43,19 +45,23 @@ if [[ ! "$REGION" =~ ^(nbg1|fsn1|hel1)$ ]]; then
     exit 1
 fi
 
-# Save configuration
-cat <<EOF > "$CONFIG_FILE"
-# Hetzner S3 Configuration - $(date)
-CONFIG_NAME=$CONFIG_NAME
+# Append configuration to buckets.conf
+if [ ! -f "$BUCKETS_CONF" ]; then
+    touch "$BUCKETS_CONF"
+fi
+
+cat <<EOF >> "$BUCKETS_CONF"
+[$CONFIG_NAME]
 ACCESS_KEY=$ACCESS_KEY
 SECRET_KEY=$SECRET_KEY
 BUCKET_NAME=$BUCKET_NAME
 REGION=$REGION
 REGION_URL=https://$REGION.your-objectstorage.com
 MOUNT_PATH=$MOUNT_PATH
+
 EOF
 
-echo "[+] Configuration saved to $CONFIG_FILE"
+echo "[+] Configuration saved to $BUCKETS_CONF"
 
 # Check and install s3fs-fuse
 if ! check_s3fs_installed; then
@@ -66,17 +72,7 @@ fi
 setup_passwd_file "$ACCESS_KEY" "$SECRET_KEY"
 echo "[+] Updated s3fs password file"
 
-# Create mount point
-if [ ! -d "$MOUNT_PATH" ]; then
-    sudo mkdir -p "$MOUNT_PATH"
-    echo "[+] Created directory $MOUNT_PATH"
-fi
-
-CURRENT_USER=$(whoami)
-sudo chown "$CURRENT_USER:$CURRENT_USER" "$MOUNT_PATH"
-echo "[+] Set ownership of $MOUNT_PATH to $CURRENT_USER"
-
 echo ""
 echo "[SUCCESS] Configuration '$CONFIG_NAME' created successfully!"
-echo "[!] Use option 4 (Mount) to mount this bucket."
+echo "[!] You can now mount this bucket from the main menu."
 

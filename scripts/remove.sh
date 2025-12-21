@@ -4,53 +4,61 @@
 
 source "$(dirname "$(readlink -f "$0")")/utils.sh"
 
-echo "=== Remove S3 Mount Configuration ==="
-echo ""
-
-config_files=$(get_config_files)
-
-if [ -z "$config_files" ]; then
-    echo "[!] No configurations found."
-    exit 0
-fi
-
-# Show available configurations
-echo "Available configurations:"
-count=0
-declare -a config_array
-while IFS= read -r config_file; do
-    count=$((count + 1))
-    config_name=$(get_config_name "$config_file")
-    config_array[$count]="$config_file"
-    
-    if load_config "$config_file"; then
-        MOUNT_PATH="/mnt/$BUCKET_NAME"
-        mount_status="NOT MOUNTED"
-        if mountpoint -q "$MOUNT_PATH" 2>/dev/null; then
-            mount_status="MOUNTED"
-        fi
-        echo "  [$count] $config_name (Bucket: $BUCKET_NAME, Status: $mount_status)"
+# Check if called with parameter
+if [ -n "$1" ]; then
+    config_name="$1"
+    if ! load_config "$config_name" 2>/dev/null; then
+        echo "[ERROR] Configuration '$config_name' not found"
+        exit 1
     fi
-done <<< "$config_files"
-
-if [ $count -eq 0 ]; then
-    echo "[!] No configurations available."
-    exit 0
+else
+    # Interactive mode
+    echo "=== Remove S3 Mount Configuration ==="
+    echo ""
+    
+    config_names=$(get_config_names)
+    
+    if [ -z "$config_names" ]; then
+        echo "[!] No configurations found."
+        exit 0
+    fi
+    
+    # Show available configurations
+    echo "Available configurations:"
+    count=0
+    declare -a config_array
+    while IFS= read -r config_name_item; do
+        count=$((count + 1))
+        config_array[$count]="$config_name_item"
+        
+        if load_config "$config_name_item"; then
+            MOUNT_PATH="/mnt/$BUCKET_NAME"
+            mount_status="NOT MOUNTED"
+            if mountpoint -q "$MOUNT_PATH" 2>/dev/null; then
+                mount_status="MOUNTED"
+            fi
+            echo "  [$count] $config_name_item (Bucket: $BUCKET_NAME, Status: $mount_status)"
+        fi
+    done <<< "$config_names"
+    
+    if [ $count -eq 0 ]; then
+        echo "[!] No configurations available."
+        exit 0
+    fi
+    
+    echo ""
+    read -p "Enter configuration number to remove (1-$count): " selection
+    
+    if ! [[ "$selection" =~ ^[0-9]+$ ]] || [ "$selection" -lt 1 ] || [ "$selection" -gt $count ]; then
+        echo "[ERROR] Invalid selection"
+        exit 1
+    fi
+    
+    config_name="${config_array[$selection]}"
 fi
-
-echo ""
-read -p "Enter configuration number to remove (1-$count): " selection
-
-if ! [[ "$selection" =~ ^[0-9]+$ ]] || [ "$selection" -lt 1 ] || [ "$selection" -gt $count ]; then
-    echo "[ERROR] Invalid selection"
-    exit 1
-fi
-
-selected_config="${config_array[$selection]}"
-config_name=$(get_config_name "$selected_config")
 
 # Load config to get mount path
-if load_config "$selected_config"; then
+if load_config "$config_name"; then
     # Set mount path to /mnt/[bucket-name]
     MOUNT_PATH="/mnt/$BUCKET_NAME"
     
@@ -77,10 +85,10 @@ if load_config "$selected_config"; then
     fi
 fi
 
-# Remove config file
+# Remove config from buckets.conf
 read -p "Remove configuration '$config_name'? (y/N): " confirm
 if [ "$confirm" = "y" ] || [ "$confirm" = "Y" ]; then
-    rm -f "$selected_config"
+    remove_config_from_file "$config_name"
     echo "[SUCCESS] Configuration '$config_name' removed."
 else
     echo "[!] Cancelled."

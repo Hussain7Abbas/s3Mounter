@@ -4,58 +4,67 @@
 
 source "$(dirname "$(readlink -f "$0")")/utils.sh"
 
-echo "=== Mount S3 Bucket ==="
-echo ""
-
-config_files=$(get_config_files)
-
-if [ -z "$config_files" ]; then
-    echo "[!] No configurations found."
-    echo "[!] Use option 2 (Create) to add a new configuration first."
-    exit 0
-fi
-
-# Show available configurations
-echo "Available configurations:"
-count=0
-declare -a config_array
-while IFS= read -r config_file; do
-    count=$((count + 1))
-    config_name=$(get_config_name "$config_file")
-    config_array[$count]="$config_file"
+# Check if called with parameters
+if [ -n "$1" ] && [ -n "$2" ]; then
+    CONFIG_NAME="$1"
+    MOUNT_PATH="$2"
     
-    if load_config "$config_file"; then
-        MOUNT_PATH="/mnt/$BUCKET_NAME"
-        mount_status="NOT MOUNTED"
-        if mountpoint -q "$MOUNT_PATH" 2>/dev/null; then
-            mount_status="MOUNTED"
-        fi
-        echo "  [$count] $config_name (Bucket: $BUCKET_NAME, Path: $MOUNT_PATH, Status: $mount_status)"
+    if ! load_config "$CONFIG_NAME"; then
+        exit 1
     fi
-done <<< "$config_files"
-
-if [ $count -eq 0 ]; then
-    echo "[!] No configurations available."
-    exit 0
+else
+    # Interactive mode
+    echo "=== Mount S3 Bucket ==="
+    echo ""
+    
+    config_names=$(get_config_names)
+    
+    if [ -z "$config_names" ]; then
+        echo "[!] No configurations found."
+        exit 0
+    fi
+    
+    # Show available configurations
+    echo "Available configurations:"
+    count=0
+    declare -a config_array
+    while IFS= read -r config_name; do
+        count=$((count + 1))
+        config_array[$count]="$config_name"
+        
+        if load_config "$config_name"; then
+            MOUNT_PATH="/mnt/$BUCKET_NAME"
+            mount_status="NOT MOUNTED"
+            if mountpoint -q "$MOUNT_PATH" 2>/dev/null; then
+                mount_status="MOUNTED"
+            fi
+            echo "  [$count] $config_name (Bucket: $BUCKET_NAME, Path: $MOUNT_PATH, Status: $mount_status)"
+        fi
+    done <<< "$config_names"
+    
+    if [ $count -eq 0 ]; then
+        echo "[!] No configurations available."
+        exit 0
+    fi
+    
+    echo ""
+    read -p "Enter configuration number to mount (1-$count): " selection
+    
+    if ! [[ "$selection" =~ ^[0-9]+$ ]] || [ "$selection" -lt 1 ] || [ "$selection" -gt $count ]; then
+        echo "[ERROR] Invalid selection"
+        exit 1
+    fi
+    
+    CONFIG_NAME="${config_array[$selection]}"
+    
+    # Load configuration
+    if ! load_config "$CONFIG_NAME"; then
+        exit 1
+    fi
+    
+    # Set mount path to /mnt/[bucket-name]
+    MOUNT_PATH="/mnt/$BUCKET_NAME"
 fi
-
-echo ""
-read -p "Enter configuration number to mount (1-$count): " selection
-
-if ! [[ "$selection" =~ ^[0-9]+$ ]] || [ "$selection" -lt 1 ] || [ "$selection" -gt $count ]; then
-    echo "[ERROR] Invalid selection"
-    exit 1
-fi
-
-selected_config="${config_array[$selection]}"
-
-# Load configuration
-if ! load_config "$selected_config"; then
-    exit 1
-fi
-
-# Set mount path to /mnt/[bucket-name]
-MOUNT_PATH="/mnt/$BUCKET_NAME"
 
 # Check if already mounted
 if mountpoint -q "$MOUNT_PATH" 2>/dev/null; then
