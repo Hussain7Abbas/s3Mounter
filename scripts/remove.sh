@@ -24,6 +24,7 @@ while IFS= read -r config_file; do
     config_array[$count]="$config_file"
     
     if load_config "$config_file"; then
+        MOUNT_PATH="/mnt/$BUCKET_NAME"
         mount_status="NOT MOUNTED"
         if mountpoint -q "$MOUNT_PATH" 2>/dev/null; then
             mount_status="MOUNTED"
@@ -50,6 +51,9 @@ config_name=$(get_config_name "$selected_config")
 
 # Load config to get mount path
 if load_config "$selected_config"; then
+    # Set mount path to /mnt/[bucket-name]
+    MOUNT_PATH="/mnt/$BUCKET_NAME"
+    
     # Check if mounted
     if mountpoint -q "$MOUNT_PATH" 2>/dev/null; then
         echo "[!] Configuration is currently mounted at $MOUNT_PATH"
@@ -70,12 +74,6 @@ if load_config "$selected_config"; then
             echo "[!] Cannot remove mounted configuration. Please unmount first."
             exit 1
         fi
-    fi
-    
-    # Remove fstab entry if exists
-    if grep -q "$MOUNT_PATH.*fuse.s3fs" /etc/fstab 2>/dev/null; then
-        echo "[+] Removing fstab entry..."
-        sudo sed -i "\|$MOUNT_PATH.*fuse.s3fs|d" /etc/fstab
     fi
 fi
 

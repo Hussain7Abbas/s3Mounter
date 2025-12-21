@@ -21,6 +21,7 @@ while IFS= read -r config_file; do
     config_name=$(get_config_name "$config_file")
     
     if load_config "$config_file"; then
+        MOUNT_PATH="/mnt/$BUCKET_NAME"
         echo "[$count] Configuration: $config_name"
         echo "    Bucket: $BUCKET_NAME"
         echo "    Mount Path: $MOUNT_PATH"

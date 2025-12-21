@@ -25,6 +25,7 @@ while IFS= read -r config_file; do
     config_array[$count]="$config_file"
     
     if load_config "$config_file"; then
+        MOUNT_PATH="/mnt/$BUCKET_NAME"
         mount_status="NOT MOUNTED"
         if mountpoint -q "$MOUNT_PATH" 2>/dev/null; then
             mount_status="MOUNTED"
@@ -53,6 +54,9 @@ if ! load_config "$selected_config"; then
     exit 1
 fi
 
+# Set mount path to /mnt/[bucket-name]
+MOUNT_PATH="/mnt/$BUCKET_NAME"
+
 # Check if already mounted
 if mountpoint -q "$MOUNT_PATH" 2>/dev/null; then
     echo "[!] Bucket is already mounted at $MOUNT_PATH"
@@ -79,31 +83,13 @@ CURRENT_USER=$(whoami)
 sudo chown "$CURRENT_USER:$CURRENT_USER" "$MOUNT_PATH"
 
 # Mount the bucket
+MOUNT_OPTIONS="url=$REGION_URL,passwd_file=/etc/passwd-s3fs,uid=$CURRENT_UID,gid=$CURRENT_GID,allow_other,use_path_request_style,use_cache=/tmp/s3fs_cache,nonempty"
+
 echo "[+] Mounting $BUCKET_NAME to $MOUNT_PATH..."
-sudo s3fs "$BUCKET_NAME" "$MOUNT_PATH" \
-  -o url="$REGION_URL" \
-  -o passwd_file=/etc/passwd-s3fs \
-  -o uid="$CURRENT_UID" \
-  -o gid="$CURRENT_GID" \
-  -o allow_other \
-  -o use_path_request_style \
-  -o use_cache=/tmp/s3fs_cache \
-  -o nonempty
+sudo s3fs "$BUCKET_NAME" "$MOUNT_PATH" -o "$MOUNT_OPTIONS"
 
 if [ $? -eq 0 ]; then
-    echo "[SUCCESS] Bucket mounted at $MOUNT_PATH"
-    
-    # Add to /etc/fstab for automatic mounting on boot
-    FSTAB_ENTRY="$BUCKET_NAME $MOUNT_PATH fuse.s3fs _netdev,url=$REGION_URL,passwd_file=/etc/passwd-s3fs,uid=$CURRENT_UID,gid=$CURRENT_GID,allow_other,use_path_request_style,use_cache=/tmp/s3fs_cache,nonempty 0 0"
-    
-    # Check if entry already exists
-    if grep -q "$MOUNT_PATH.*fuse.s3fs" /etc/fstab 2>/dev/null; then
-        echo "[!] fstab entry for $MOUNT_PATH already exists."
-    else
-        echo "[+] Adding entry to /etc/fstab for automatic mounting..."
-        echo "$FSTAB_ENTRY" | sudo tee -a /etc/fstab > /dev/null
-        echo "[SUCCESS] Added to /etc/fstab. The mount will be available on system boot."
-    fi
+    echo "[SUCCESS] Bucket mounted at $MOUNT_PATH (temporary mount)"
 else
     echo "[ERROR] Mounting failed. Check credentials/endpoint."
     exit 1

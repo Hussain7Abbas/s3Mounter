@@ -22,6 +22,7 @@ while IFS= read -r config_file; do
     config_name=$(get_config_name "$config_file")
     
     if load_config "$config_file"; then
+        MOUNT_PATH="/mnt/$BUCKET_NAME"
         if mountpoint -q "$MOUNT_PATH" 2>/dev/null; then
             count=$((count + 1))
             config_array[$count]="$config_file"
@@ -50,23 +51,15 @@ if ! load_config "$selected_config"; then
     exit 1
 fi
 
+# Set mount path to /mnt/[bucket-name]
+MOUNT_PATH="/mnt/$BUCKET_NAME"
+
 # Unmount
 echo "[+] Unmounting $MOUNT_PATH..."
 sudo umount "$MOUNT_PATH"
 
 if [ $? -eq 0 ]; then
     echo "[SUCCESS] Bucket unmounted from $MOUNT_PATH"
-    
-    # Optionally remove from fstab
-    read -p "Remove from /etc/fstab? (y/N): " remove_fstab
-    if [ "$remove_fstab" = "y" ] || [ "$remove_fstab" = "Y" ]; then
-        if grep -q "$MOUNT_PATH.*fuse.s3fs" /etc/fstab 2>/dev/null; then
-            sudo sed -i "\|$MOUNT_PATH.*fuse.s3fs|d" /etc/fstab
-            echo "[+] Removed from /etc/fstab"
-        else
-            echo "[!] No fstab entry found for $MOUNT_PATH"
-        fi
-    fi
 else
     echo "[ERROR] Failed to unmount. It may already be unmounted or in use."
     exit 1
