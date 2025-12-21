@@ -14,7 +14,6 @@ check_dependencies() {
     
     # Check if s3fs-fuse is installed
     if rpm -q s3fs-fuse &> /dev/null; then
-        echo "[+] s3fs-fuse is already installed"
         return 0
     fi
     
