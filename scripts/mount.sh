@@ -90,6 +90,17 @@ sudo s3fs "$BUCKET_NAME" "$MOUNT_PATH" -o "$MOUNT_OPTIONS"
 
 if [ $? -eq 0 ]; then
     echo "[SUCCESS] Bucket mounted at $MOUNT_PATH (temporary mount)"
+    
+    # Open the directory in file manager
+    if command -v xdg-open &> /dev/null; then
+        echo "[+] Opening directory..."
+        xdg-open "$MOUNT_PATH" 2>/dev/null &
+    elif command -v open &> /dev/null; then
+        echo "[+] Opening directory..."
+        open "$MOUNT_PATH" 2>/dev/null &
+    else
+        echo "[!] Could not open directory automatically. Navigate to: $MOUNT_PATH"
+    fi
 else
     echo "[ERROR] Mounting failed. Check credentials/endpoint."
     exit 1

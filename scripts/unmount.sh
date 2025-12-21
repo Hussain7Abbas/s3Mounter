@@ -60,6 +60,17 @@ sudo umount "$MOUNT_PATH"
 
 if [ $? -eq 0 ]; then
     echo "[SUCCESS] Bucket unmounted from $MOUNT_PATH"
+    
+    # Remove the mount directory
+    if [ -d "$MOUNT_PATH" ]; then
+        echo "[+] Removing directory $MOUNT_PATH..."
+        sudo rmdir "$MOUNT_PATH" 2>/dev/null
+        if [ $? -eq 0 ]; then
+            echo "[+] Directory removed"
+        else
+            echo "[!] Could not remove directory (may not be empty or in use)"
+        fi
+    fi
 else
     echo "[ERROR] Failed to unmount. It may already be unmounted or in use."
     exit 1
