@@ -4,6 +4,13 @@
 
 SCRIPTS_DIR="$(dirname "$(readlink -f "$0")")/scripts"
 
+# Check dependencies first (before showing menu)
+source "$SCRIPTS_DIR/check_dependencies.sh"
+if ! check_dependencies; then
+    echo "[ERROR] Dependency check failed. Exiting."
+    exit 1
+fi
+
 # Source utilities
 source "$SCRIPTS_DIR/utils.sh"
 
