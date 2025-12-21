@@ -6,6 +6,11 @@ ROOT_DIR="$(dirname "$(readlink -f "$0")")"
 SCRIPTS_DIR="$ROOT_DIR/scripts"
 BUCKETS_CONF="$ROOT_DIR/buckets.conf"
 
+# Export so child scripts can access these
+export ROOT_DIR
+export SCRIPTS_DIR
+export BUCKETS_CONF
+
 # Check dependencies first (before showing menu)
 source "$SCRIPTS_DIR/check_dependencies.sh"
 if ! check_dependencies; then
