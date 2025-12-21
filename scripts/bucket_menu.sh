@@ -56,10 +56,10 @@ while true; do
                 ;;
             4)
                 "$SCRIPTS_DIR/remove.sh" "$CONFIG_NAME"
-                return 0
+                exit 0
                 ;;
             5)
-                return 0
+                exit 0
                 ;;
             *)
                 echo "[ERROR] Invalid option. Please select 1-5."
@@ -89,10 +89,10 @@ while true; do
                 ;;
             3)
                 "$SCRIPTS_DIR/remove.sh" "$CONFIG_NAME"
-                return 0
+                exit 0
                 ;;
             4)
-                return 0
+                exit 0
                 ;;
             *)
                 echo "[ERROR] Invalid option. Please select 1-4."
