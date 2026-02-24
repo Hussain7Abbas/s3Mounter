@@ -1,0 +1,156 @@
+---
+description: Project maintenance standards for s3Mounter Bash scripts
+globs: **/*.sh
+alwaysApply: false
+---
+
+# s3Mounter Project Maintenance
+
+## Project Structure
+
+```
+s3Mounter/
+├── run.sh              # Main entry point
+├── scripts/            # Modular scripts
+│   ├── utils.sh        # Shared functions
+│   ├── check_dependencies.sh
+│   ├── mount.sh / unmount.sh
+│   ├── create.sh / edit.sh / remove.sh
+│   └── bucket_menu.sh / open.sh
+└── buckets.conf        # User configurations
+```
+
+## Required Script Header
+
+Every script must start with:
+
+```bash
+#!/bin/bash
+
+# Brief description of what this script does
+
+source "$(dirname "$(readlink -f "$0")")/utils.sh"
+```
+
+## Bash Best Practices
+
+### Always Quote Variables
+
+```bash
+# ❌ BAD
+if [ -f $file ]; then
+
+# ✅ GOOD
+if [[ -f "$file" ]]; then
+```
+
+### Use `[[ ]]` Over `[ ]`
+
+```bash
+# ❌ BAD
+if [ "$var" = "value" ]; then
+
+# ✅ GOOD
+if [[ "$var" == "value" ]]; then
+```
+
+### Quote Array Expansions
+
+```bash
+# ❌ BAD - joins into single string
+for item in ${arr[*]}; do
+
+# ✅ GOOD - preserves elements
+for item in "${arr[@]}"; do
+```
+
+### Use `-r` With `read`
+
+```bash
+# ❌ BAD - backslashes interpreted as escapes
+while IFS= read line; do
+
+# ✅ GOOD
+while IFS= read -r line; do
+```
+
+### Use `local` in Functions
+
+```bash
+# ❌ BAD - pollutes global scope
+my_func() {
+    temp_file=$(mktemp)
+}
+
+# ✅ GOOD
+my_func() {
+    local temp_file
+    temp_file=$(mktemp)
+}
+```
+
+### Quote Command Substitution
+
+```bash
+# ❌ BAD
+result=$(some_command)
+
+# ✅ GOOD
+result="$(some_command)"
+```
+
+## Error Handling
+
+### Check Command Exit Status
+
+```bash
+# ❌ BAD
+sudo dnf install -y s3fs-fuse
+if [ $? -ne 0 ]; then
+
+# ✅ GOOD
+if ! sudo dnf install -y s3fs-fuse; then
+    echo "[ERROR] Failed to install s3fs-fuse"
+    return 1
+fi
+```
+
+### Use Consistent Error Messages
+
+```bash
+echo "[ERROR] Description of what failed"
+echo "[!] Warning or info message"
+echo "[+] Action being taken"
+echo "[SUCCESS] Operation completed"
+```
+
+## Adding New Scripts
+
+1. Create in `scripts/` directory
+2. Add shebang and description comment
+3. Source `utils.sh` for shared functions
+4. Use `local` for all function variables
+5. Return proper exit codes (0 success, 1 failure)
+
+## Configuration Access
+
+Use the provided utility functions:
+
+```bash
+# Load a bucket config by name
+if ! load_config "$config_name"; then
+    exit 1
+fi
+
+# Get all config names
+config_names="$(get_config_names)"
+
+# Remove a config
+remove_config_from_file "$config_name"
+```
+
+## Testing Changes
+
+1. Run `shellcheck scripts/*.sh run.sh` before committing
+2. Test mount/unmount cycle with a real bucket
+3. Verify menu navigation works correctly
