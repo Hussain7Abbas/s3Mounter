@@ -32,11 +32,11 @@ _s3fs_on_path() {
 
 # Install macFUSE and s3fs via Homebrew; print hints if unattended install fails.
 ensure_s3fs_stack() {
-    if !_s3fs_on_path && !_macfuse_installed; then
+    if ! _s3fs_on_path && ! _macfuse_installed; then
         echo "[+] s3fs and macFUSE are required."
-    elif !_s3fs_on_path; then
+    elif ! _s3fs_on_path; then
         echo "[+] s3fs is not on PATH."
-    elif !_macfuse_installed; then
+    elif ! _macfuse_installed; then
         echo "[+] macFUSE is required for s3fs on macOS."
     fi
 
@@ -46,7 +46,7 @@ ensure_s3fs_stack() {
         return 1
     fi
 
-    if !_macfuse_installed; then
+    if ! _macfuse_installed; then
         echo "[+] Installing macFUSE (cask — may prompt for password)..."
         if ! brew install --cask macfuse; then
             echo "[ERROR] Could not install macFUSE automatically."
@@ -58,7 +58,7 @@ ensure_s3fs_stack() {
         echo "[!] If this is new: System Settings → Privacy & Security → allow the macFUSE system extension; then reboot if prompted."
     fi
 
-    if !_s3fs_on_path; then
+    if ! _s3fs_on_path; then
         echo "[+] Installing s3fs (gromgit/fuse tap)..."
         if ! brew tap gromgit/fuse; then
             echo "[ERROR] Could not add tap gromgit/fuse."
@@ -73,12 +73,12 @@ ensure_s3fs_stack() {
         echo "[SUCCESS] s3fs installed."
     fi
 
-    if !_s3fs_on_path; then
+    if ! _s3fs_on_path; then
         echo "[ERROR] s3fs not found on PATH after install."
         return 1
     fi
 
-    if !_macfuse_installed; then
+    if ! _macfuse_installed; then
         echo "[ERROR] macFUSE not detected after install."
         return 1
     fi

@@ -29,9 +29,12 @@ show_menu() {
     echo "=== S3 Mounter - Hetzner Object Storage Manager ==="
     echo ""
 
-    # Load config names into array
-    declare -g -a config_array
-    readarray -t config_array < <(get_config_names | sed '/^[[:space:]]*$/d')
+    # Load config names into array (bash 3.2 compatible — no readarray/declare -g)
+    config_array=()
+    while IFS= read -r line; do
+        [[ -n "$line" ]] || continue
+        config_array+=("$line")
+    done < <(get_config_names | sed '/^[[:space:]]*$/d')
 
     # Show "Add New Bucket Connection" as index 0
     echo "0. Add New Bucket Connection"
