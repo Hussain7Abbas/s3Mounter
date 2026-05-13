@@ -2,7 +2,14 @@
 
 # Create a new S3 mount configuration
 
-source "$(dirname "$(readlink -f "$0")")/utils.sh"
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPTS_DIR/.." && pwd)"
+export ROOT_DIR
+BUCKETS_CONF="${BUCKETS_CONF:-$ROOT_DIR/buckets.conf}"
+export BUCKETS_CONF
+
+# shellcheck source=utils.sh
+source "$SCRIPTS_DIR/utils.sh"
 
 echo "=== Create New S3 Mount Configuration ==="
 echo ""
@@ -36,8 +43,7 @@ if [ -z "$ACCESS_KEY" ] || [ -z "$SECRET_KEY" ] || [ -z "$BUCKET_NAME" ] || [ -z
     exit 1
 fi
 
-# Mount path is automatically set to /mnt/[bucket-name]
-MOUNT_PATH="/mnt/$BUCKET_NAME"
+MOUNT_PATH="$(mount_path_for_bucket "$BUCKET_NAME")"
 
 # Validate region
 if [[ ! "$REGION" =~ ^(nbg1|fsn1|hel1)$ ]]; then
@@ -63,7 +69,7 @@ EOF
 
 echo "[+] Configuration saved to $BUCKETS_CONF"
 
-# Check and install s3fs-fuse
+# Check and install s3fs stack
 if ! check_s3fs_installed; then
     exit 1
 fi
@@ -75,4 +81,3 @@ echo "[+] Updated s3fs password file"
 echo ""
 echo "[SUCCESS] Configuration '$CONFIG_NAME' created successfully!"
 echo "[!] You can now mount this bucket from the main menu."
-

@@ -2,7 +2,14 @@
 
 # Edit an S3 mount configuration
 
-source "$(dirname "$(readlink -f "$0")")/utils.sh"
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPTS_DIR/.." && pwd)"
+export ROOT_DIR
+BUCKETS_CONF="${BUCKETS_CONF:-$ROOT_DIR/buckets.conf}"
+export BUCKETS_CONF
+
+# shellcheck source=utils.sh
+source "$SCRIPTS_DIR/utils.sh"
 
 CONFIG_NAME="$1"
 
@@ -33,8 +40,7 @@ SECRET_KEY=${NEW_SECRET_KEY:-$SECRET_KEY}
 BUCKET_NAME=${NEW_BUCKET_NAME:-$BUCKET_NAME}
 REGION=${NEW_REGION:-$REGION}
 
-# Mount path is automatically set to /mnt/[bucket-name]
-MOUNT_PATH="/mnt/$BUCKET_NAME"
+MOUNT_PATH="$(mount_path_for_bucket "$BUCKET_NAME")"
 
 # Validate region if changed
 if [ -n "$NEW_REGION" ] && [[ ! "$REGION" =~ ^(nbg1|fsn1|hel1)$ ]]; then
@@ -79,4 +85,3 @@ fi
 
 echo ""
 echo "[SUCCESS] Configuration '$CONFIG_NAME' updated successfully!"
-

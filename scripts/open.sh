@@ -2,7 +2,14 @@
 
 # Open a mounted bucket directory
 
-source "$(dirname "$(readlink -f "$0")")/utils.sh"
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPTS_DIR/.." && pwd)"
+export ROOT_DIR
+BUCKETS_CONF="${BUCKETS_CONF:-$ROOT_DIR/buckets.conf}"
+export BUCKETS_CONF
+
+# shellcheck source=utils.sh
+source "$SCRIPTS_DIR/utils.sh"
 
 CONFIG_NAME="$1"
 MOUNT_PATH="$2"
@@ -13,20 +20,10 @@ if [ -z "$CONFIG_NAME" ] || [ -z "$MOUNT_PATH" ]; then
 fi
 
 # Check if mounted
-if ! mountpoint -q "$MOUNT_PATH" 2>/dev/null; then
+if ! is_dir_mountpoint "$MOUNT_PATH"; then
     echo "[ERROR] Bucket is not mounted at $MOUNT_PATH"
     exit 1
 fi
 
-# Open the directory in file manager
-if command -v xdg-open &> /dev/null; then
-    echo "[+] Opening $MOUNT_PATH..."
-    xdg-open "$MOUNT_PATH" 2>/dev/null &
-elif command -v open &> /dev/null; then
-    echo "[+] Opening $MOUNT_PATH..."
-    open "$MOUNT_PATH" 2>/dev/null &
-else
-    echo "[!] Could not open directory automatically."
-    echo "[!] Navigate to: $MOUNT_PATH"
-fi
-
+echo "[+] Opening $MOUNT_PATH..."
+open "$MOUNT_PATH" 2>/dev/null &

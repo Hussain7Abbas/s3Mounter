@@ -2,7 +2,12 @@
 
 # Main menu for s3Mounter
 
-ROOT_DIR="$(dirname "$(readlink -f "$0")")"
+if [[ "$(uname -s)" != "Darwin" ]]; then
+    echo "[ERROR] s3Mounter supports macOS only."
+    exit 1
+fi
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPTS_DIR="$ROOT_DIR/scripts"
 BUCKETS_CONF="$ROOT_DIR/buckets.conf"
 
@@ -11,25 +16,23 @@ export ROOT_DIR
 export SCRIPTS_DIR
 export BUCKETS_CONF
 
+source "$SCRIPTS_DIR/utils.sh"
+
 # Check dependencies first (before showing menu)
-source "$SCRIPTS_DIR/check_dependencies.sh"
 if ! check_dependencies; then
     echo "[ERROR] Dependency check failed. Exiting."
     exit 1
 fi
 
-# Source utilities
-source "$SCRIPTS_DIR/utils.sh"
-
 show_menu() {
     echo ""
     echo "=== S3 Mounter - Hetzner Object Storage Manager ==="
     echo ""
-    
+
     # Load config names into array
     declare -g -a config_array
     readarray -t config_array < <(get_config_names | sed '/^[[:space:]]*$/d')
-    
+
     # Show "Add New Bucket Connection" as index 0
     echo "0. Add New Bucket Connection"
     count=${#config_array[@]}
@@ -37,15 +40,15 @@ show_menu() {
         config_name="${config_array[$idx]}"
         display_index=$((idx + 1))
         if load_config "$config_name"; then
-            MOUNT_PATH="/mnt/$BUCKET_NAME"
+            MOUNT_PATH="$(mount_path_for_bucket "$BUCKET_NAME")"
             mount_status="NOT MOUNTED"
-            if mountpoint -q "$MOUNT_PATH" 2>/dev/null; then
+            if is_dir_mountpoint "$MOUNT_PATH"; then
                 mount_status="MOUNTED"
             fi
             echo "$display_index. $config_name ($BUCKET_NAME) - $mount_status"
         fi
     done
-    
+
     echo ""
 }
 
@@ -53,7 +56,7 @@ while true; do
     show_menu
     max_choice=$count
     read -p "Select a bucket (0-$max_choice): " choice
-    
+
     if [ "$choice" = "0" ]; then
         "$SCRIPTS_DIR/create.sh"
     elif [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 1 ] && [ "$choice" -le "$count" ]; then

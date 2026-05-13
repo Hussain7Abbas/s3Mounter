@@ -1,47 +1,22 @@
 #!/bin/bash
 
-# Check and install dependencies before showing the menu
-# This script runs as the original user but installs packages as root
+# Check and install dependencies before showing the menu (macOS / Homebrew).
+# When run directly, sets project paths and runs the same check as run.sh.
 
-check_dependencies() {
-    echo "=== Checking Dependencies ==="
-    echo ""
-    
-    # Store original user info
-    ORIGINAL_USER=$(whoami)
-    ORIGINAL_UID=$(id -u)
-    ORIGINAL_GID=$(id -g)
-    
-    # Check if s3fs-fuse is installed
-    if rpm -q s3fs-fuse &> /dev/null; then
-        return 0
-    fi
-    
-    echo "[!] s3fs-fuse is not installed"
-    echo "[+] Installing s3fs-fuse as root..."
-    
-    # Install as root using sudo
-    if sudo dnf install -y s3fs-fuse; then
-        echo "[SUCCESS] s3fs-fuse installed successfully"
-        
-        # Verify we're back to the original user
-        if [ "$(whoami)" = "$ORIGINAL_USER" ]; then
-            echo "[+] Running as original user: $ORIGINAL_USER"
-        fi
-        
-        return 0
-    else
-        echo "[ERROR] Failed to install s3fs-fuse"
-        echo "[ERROR] Please install it manually: sudo dnf install -y s3fs-fuse"
-        return 1
-    fi
-}
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPTS_DIR/.." && pwd)"
+export ROOT_DIR
+export SCRIPTS_DIR
+export BUCKETS_CONF="$ROOT_DIR/buckets.conf"
 
-# If script is executed directly (not sourced), run the function
-if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
-    # Script is being executed directly
+# shellcheck source=utils.sh
+source "$SCRIPTS_DIR/utils.sh"
+
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    if [[ "$(uname -s)" != "Darwin" ]]; then
+        echo "[ERROR] s3Mounter supports macOS only."
+        exit 1
+    fi
     check_dependencies
     exit $?
 fi
-# If sourced, just define the function (don't run it automatically)
-

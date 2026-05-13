@@ -2,7 +2,14 @@
 
 # Show bucket-specific action menu
 
-source "$(dirname "$(readlink -f "$0")")/utils.sh"
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPTS_DIR/.." && pwd)"
+export ROOT_DIR
+BUCKETS_CONF="${BUCKETS_CONF:-$ROOT_DIR/buckets.conf}"
+export BUCKETS_CONF
+
+# shellcheck source=utils.sh
+source "$SCRIPTS_DIR/utils.sh"
 
 CONFIG_NAME="$1"
 
@@ -14,14 +21,12 @@ fi
 if ! load_config "$CONFIG_NAME"; then
     exit 1
 fi
-MOUNT_PATH="/mnt/$BUCKET_NAME"
+MOUNT_PATH="$(mount_path_for_bucket "$BUCKET_NAME")"
 IS_MOUNTED=false
 
-if mountpoint -q "$MOUNT_PATH" 2>/dev/null; then
+if is_dir_mountpoint "$MOUNT_PATH"; then
     IS_MOUNTED=true
 fi
-
-SCRIPTS_DIR="$(dirname "$(readlink -f "$0")")"
 
 while true; do
     echo ""
@@ -30,7 +35,7 @@ while true; do
     echo "Mount Path: $MOUNT_PATH"
     echo "Status: $([ "$IS_MOUNTED" = true ] && echo "MOUNTED" || echo "NOT MOUNTED")"
     echo ""
-    
+
     if [ "$IS_MOUNTED" = true ]; then
         echo "1. Open"
         echo "2. Unmount"
@@ -39,7 +44,7 @@ while true; do
         echo "5. Back to main menu"
         echo ""
         read -p "Select an option (1-5): " choice
-        
+
         case $choice in
             1)
                 "$SCRIPTS_DIR/open.sh" "$CONFIG_NAME" "$MOUNT_PATH"
@@ -52,7 +57,7 @@ while true; do
                 "$SCRIPTS_DIR/edit.sh" "$CONFIG_NAME"
                 # Reload config after edit
                 load_config "$CONFIG_NAME"
-                MOUNT_PATH="/mnt/$BUCKET_NAME"
+                MOUNT_PATH="$(mount_path_for_bucket "$BUCKET_NAME")"
                 ;;
             4)
                 "$SCRIPTS_DIR/remove.sh" "$CONFIG_NAME"
@@ -72,12 +77,12 @@ while true; do
         echo "4. Back to main menu"
         echo ""
         read -p "Select an option (1-4): " choice
-        
+
         case $choice in
             1)
                 "$SCRIPTS_DIR/mount.sh" "$CONFIG_NAME" "$MOUNT_PATH"
                 # Check if mount was successful
-                if mountpoint -q "$MOUNT_PATH" 2>/dev/null; then
+                if is_dir_mountpoint "$MOUNT_PATH"; then
                     IS_MOUNTED=true
                 fi
                 ;;
@@ -85,7 +90,7 @@ while true; do
                 "$SCRIPTS_DIR/edit.sh" "$CONFIG_NAME"
                 # Reload config after edit
                 load_config "$CONFIG_NAME"
-                MOUNT_PATH="/mnt/$BUCKET_NAME"
+                MOUNT_PATH="$(mount_path_for_bucket "$BUCKET_NAME")"
                 ;;
             3)
                 "$SCRIPTS_DIR/remove.sh" "$CONFIG_NAME"
@@ -99,12 +104,11 @@ while true; do
                 ;;
         esac
     fi
-    
+
     # Update mount status
-    if mountpoint -q "$MOUNT_PATH" 2>/dev/null; then
+    if is_dir_mountpoint "$MOUNT_PATH"; then
         IS_MOUNTED=true
     else
         IS_MOUNTED=false
     fi
 done
-

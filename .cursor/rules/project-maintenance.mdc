@@ -22,15 +22,24 @@ s3Mounter/
 
 ## Required Script Header
 
-Every script must start with:
+Scripts under `scripts/` must resolve their directory portably on macOS and export project paths before sourcing `utils.sh`:
 
 ```bash
 #!/bin/bash
 
 # Brief description of what this script does
 
-source "$(dirname "$(readlink -f "$0")")/utils.sh"
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPTS_DIR/.." && pwd)"
+export ROOT_DIR
+BUCKETS_CONF="${BUCKETS_CONF:-$ROOT_DIR/buckets.conf}"
+export BUCKETS_CONF
+
+# shellcheck source=utils.sh
+source "$SCRIPTS_DIR/utils.sh"
 ```
+
+`run.sh` sets `ROOT_DIR`, `SCRIPTS_DIR`, `BUCKETS_CONF`, validates **Darwin**, then sources `utils.sh` (no duplicated path bootstrap unless you add standalone usage).
 
 ## Bash Best Practices
 
@@ -105,12 +114,12 @@ result="$(some_command)"
 
 ```bash
 # ❌ BAD
-sudo dnf install -y s3fs-fuse
+brew install gromgit/fuse/s3fs-mac
 if [ $? -ne 0 ]; then
 
 # ✅ GOOD
-if ! sudo dnf install -y s3fs-fuse; then
-    echo "[ERROR] Failed to install s3fs-fuse"
+if ! brew install gromgit/fuse/s3fs-mac; then
+    echo "[ERROR] Failed to install s3fs-mac"
     return 1
 fi
 ```

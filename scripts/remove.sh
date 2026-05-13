@@ -2,7 +2,14 @@
 
 # Remove an S3 mount configuration
 
-source "$(dirname "$(readlink -f "$0")")/utils.sh"
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPTS_DIR/.." && pwd)"
+export ROOT_DIR
+BUCKETS_CONF="${BUCKETS_CONF:-$ROOT_DIR/buckets.conf}"
+export BUCKETS_CONF
+
+# shellcheck source=utils.sh
+source "$SCRIPTS_DIR/utils.sh"
 
 # Check if called with parameter
 if [ -n "$1" ]; then
@@ -15,14 +22,14 @@ else
     # Interactive mode
     echo "=== Remove S3 Mount Configuration ==="
     echo ""
-    
+
     config_names=$(get_config_names)
-    
+
     if [ -z "$config_names" ]; then
         echo "[!] No configurations found."
         exit 0
     fi
-    
+
     # Show available configurations
     echo "Available configurations:"
     count=0
@@ -30,40 +37,39 @@ else
     while IFS= read -r config_name_item; do
         count=$((count + 1))
         config_array[$count]="$config_name_item"
-        
+
         if load_config "$config_name_item"; then
-            MOUNT_PATH="/mnt/$BUCKET_NAME"
+            MOUNT_PATH="$(mount_path_for_bucket "$BUCKET_NAME")"
             mount_status="NOT MOUNTED"
-            if mountpoint -q "$MOUNT_PATH" 2>/dev/null; then
+            if is_dir_mountpoint "$MOUNT_PATH"; then
                 mount_status="MOUNTED"
             fi
             echo "  [$count] $config_name_item (Bucket: $BUCKET_NAME, Status: $mount_status)"
         fi
     done <<< "$config_names"
-    
+
     if [ $count -eq 0 ]; then
         echo "[!] No configurations available."
         exit 0
     fi
-    
+
     echo ""
     read -p "Enter configuration number to remove (1-$count): " selection
-    
+
     if ! [[ "$selection" =~ ^[0-9]+$ ]] || [ "$selection" -lt 1 ] || [ "$selection" -gt $count ]; then
         echo "[ERROR] Invalid selection"
         exit 1
     fi
-    
+
     config_name="${config_array[$selection]}"
 fi
 
 # Load config to get mount path
 if load_config "$config_name"; then
-    # Set mount path to /mnt/[bucket-name]
-    MOUNT_PATH="/mnt/$BUCKET_NAME"
-    
+    MOUNT_PATH="$(mount_path_for_bucket "$BUCKET_NAME")"
+
     # Check if mounted
-    if mountpoint -q "$MOUNT_PATH" 2>/dev/null; then
+    if is_dir_mountpoint "$MOUNT_PATH"; then
         echo "[!] Configuration is currently mounted at $MOUNT_PATH"
         read -p "Unmount before removing? (y/N): " unmount_choice
         if [ "$unmount_choice" = "y" ] || [ "$unmount_choice" = "Y" ]; then
@@ -93,4 +99,3 @@ if [ "$confirm" = "y" ] || [ "$confirm" = "Y" ]; then
 else
     echo "[!] Cancelled."
 fi
-
